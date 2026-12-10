@@ -90,7 +90,6 @@ const handleLogin = (event) => {
     event.preventDefault();
     loginError.textContent = "Conectando...";
 
-    // Em produção no Render, altere para: "wss://broadcastchat-9sn0.onrender.com"
     websocket = new WebSocket("wss://broadcastchat-9sn0.onrender.com");
 
     websocket.onopen = () => {
@@ -136,6 +135,11 @@ const handleLogout = () => {
     chat.style.display = "none";
     login.style.display = "flex";
 };
+
+// Mantém a última mensagem visível quando o teclado mobile abre
+chatInput.addEventListener("focus", () => {
+    setTimeout(scrollScreen, 300);
+});
 
 loginForm.addEventListener("submit", handleLogin);
 chatForm.addEventListener("submit", sendMessage);

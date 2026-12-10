@@ -1,16 +1,24 @@
 const dotenv = require("dotenv");
 const fs = require("fs");
 const path = require("path");
+const http = require("http");
 const { WebSocketServer, WebSocket } = require("ws");
 
 dotenv.config();
-const wss = new WebSocketServer({ port: process.env.PORT || 8080 });
+
+// Servidor HTTP básico para o Health Check do Render
+const server = http.createServer((req, res) => {
+    res.writeHead(200, { "Content-Type": "text/plain" });
+    res.end("Balloon Chat WebSocket Server Online");
+});
+
+// Acopla o WebSocketServer ao servidor HTTP
+const wss = new WebSocketServer({ server });
 
 // Carrega os 3 usuários autorizados do arquivo JSON
 const usersFilePath = path.join(__dirname, "users.json");
 const authorizedUsers = JSON.parse(fs.readFileSync(usersFilePath, "utf-8"));
 
-// Função auxiliar para enviar mensagem a todos os clientes autenticados
 const broadcast = (payload) => {
     const dataString = JSON.stringify(payload);
     wss.clients.forEach((client) => {
@@ -54,7 +62,6 @@ wss.on("connection", (ws) => {
                 return;
             }
 
-            // Autenticação bem-sucedida
             ws.isAuthenticated = true;
             ws.user = {
                 id: foundUser.id,
@@ -62,7 +69,6 @@ wss.on("connection", (ws) => {
                 color: foundUser.color
             };
 
-            // Confirma o login apenas para quem acabou de entrar
             ws.send(
                 JSON.stringify({
                     type: "auth_success",
@@ -70,13 +76,12 @@ wss.on("connection", (ws) => {
                 })
             );
 
-            // Avisa a todos no chat que o usuário entrou
             broadcast({
                 type: "system",
                 content: `${ws.user.name} entrou no chat`
             });
 
-            console.log(`${ws.user.name} autenticado e conectado.`);
+            console.log(`✅ ${ws.user.name} autenticado e conectado.`);
             return;
         }
 
@@ -109,9 +114,12 @@ wss.on("connection", (ws) => {
                 type: "system",
                 content: `${ws.user.name} saiu do chat`
             });
-            console.log(`${ws.user.name} desconectou.`);
+            console.log(`❌ ${ws.user.name} desconectou.`);
         }
     });
 });
 
-console.log(`Servidor WebSocket rodando na porta ${process.env.PORT || 8080}`);
+const PORT = process.env.PORT || 8080;
+server.listen(PORT, () => {
+    console.log(`🚀 Servidor HTTP + WebSocket rodando na porta ${PORT}`);
+});
