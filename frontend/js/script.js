@@ -91,7 +91,7 @@ const handleLogin = (event) => {
     loginError.textContent = "Conectando...";
 
     // Em produção no Render, altere para: "wss://broadcastchat-9sn0.onrender.com"
-    websocket = new WebSocket("ws://localhost:8080");
+    websocket = new WebSocket("wss://broadcastchat-9sn0.onrender.com");
 
     websocket.onopen = () => {
         websocket.send(
