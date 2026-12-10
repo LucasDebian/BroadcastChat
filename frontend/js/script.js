@@ -1,98 +1,142 @@
-// Login elements 
-const login  = document.querySelector(".login")
-const loginForm = document.querySelector(".login_form")
-const loginInput = document.querySelector(".login_input")
+// Elementos de Login
+const login = document.querySelector(".login");
+const loginForm = document.querySelector(".login_form");
+const usernameInput = document.querySelector("#username");
+const passwordInput = document.querySelector("#password");
+const loginError = document.querySelector("#loginError");
 
+// Elementos do Chat
+const chat = document.querySelector(".chat");
+const chatForm = document.querySelector(".chat_form");
+const chatInput = document.querySelector(".chat_input");
+const chatMessages = document.querySelector(".chat_mensagem");
+const logoutBtn = document.querySelector("#logoutBtn");
 
-const chat  = document.querySelector(".chat")
-const chat_form = document.querySelector(".chat_form")
-const chat_input = document.querySelector(".chat_input")
-const chatMessages = document.querySelector(".chat_mensagem")
+let currentUser = { id: "", name: "", color: "" };
+let websocket;
 
-const user = {id:"", name: "", color:""}
-let websocket
+const createMessageBubble = (content, senderName, senderColor, isSelf) => {
+    const div = document.createElement("div");
+    div.classList.add("message_bubble");
+    div.classList.add(isSelf ? "message_self" : "message_other");
 
-const creatMessageElement = (content) =>{
-    const div = document.createElement("div")
-    div.classList.add("message_self")
-    div.innerHTML = content
+    const senderSpan = document.createElement("span");
+    senderSpan.classList.add("message-sender");
+    senderSpan.style.color = senderColor;
+    senderSpan.textContent = isSelf ? `${senderName} (Você)` : senderName;
 
-    return div
-}
+    const textSpan = document.createElement("span");
+    textSpan.textContent = content;
 
-const creatAnotherMessageElement = (content, sender, senderColor) =>{
-    const div = document.createElement("div")
-    const spam = document.createElement("spam")
+    div.appendChild(senderSpan);
+    div.appendChild(textSpan);
 
-    
-    div.classList.add("message_other")
-    div.classList.add("message_self")
-    spam.classList.add("message-sender")
-    spam.style.color = senderColor
-    div.appendChild(spam)
+    return div;
+};
 
-    spam.innerHTML = sender    
-    div.innerHTML += content
+const createSystemMessage = (content) => {
+    const div = document.createElement("div");
+    div.classList.add("message_system");
+    div.textContent = content;
+    return div;
+};
 
-    return div
-}
-
-const colors = [
-    "cadetblue",
-    "darkgoldenrod",
-    "hotpink",
-    "gold",
-    "darkkhaki"
-]
-
-const getRandomColor = ()=>{
-    const random = Math.floor(Math.random() * colors.length)
-    return colors[random]
-}
-
-const ScrolScreen = () =>{
-    window.scrollTo({
-        top: document.body.scrollHeight,
+const scrollScreen = () => {
+    chatMessages.scrollTo({
+        top: chatMessages.scrollHeight,
         behavior: "smooth"
-    })
-}
+    });
+};
 
-const processMessage = ({ data }) =>{
-    const {userId, userName, userColor, content} = JSON.parse(data)    
+const processMessage = ({ data }) => {
+    const payload = JSON.parse(data);
 
-    const message = userId == user.id ? creatMessageElement(content) : creatAnotherMessageElement(content, userName, userColor)
-    
-    chatMessages.appendChild(message)
-
-    ScrolScreen();
-}
-
-
-const HandleLogin = (event) => {
-    event.preventDefault() 
-    user.id = crypto.randomUUID()   
-    user.name = loginInput.value
-    user.color = getRandomColor()
-    login.style.display = "none"
-    chat.style.display = "flex"
-
-    websocket = new WebSocket("wss://broadcastchat-9sn0.onrender.com")
-    websocket.onmessage = processMessage;
-   
-}
-
-const sendMessage = (event) =>{
-    event.preventDefault();
-    const message = {
-        userId: user.id,
-        userName: user.name,
-        userColor: user.color,
-        content: chat_input.value
+    if (payload.type === "auth_error") {
+        loginError.textContent = payload.message;
+        websocket.close();
+        return;
     }
-    websocket.send(JSON.stringify(message))
-    chat_input.value = ""
-}
 
+    if (payload.type === "auth_success") {
+        currentUser = payload.user;
+        loginError.textContent = "";
+        login.style.display = "none";
+        chat.style.display = "flex";
+        chatInput.focus();
+        return;
+    }
 
-loginForm.addEventListener("submit", HandleLogin)
-chat_form.addEventListener("submit", sendMessage)
+    if (payload.type === "system") {
+        const sysElement = createSystemMessage(payload.content);
+        chatMessages.appendChild(sysElement);
+        scrollScreen();
+        return;
+    }
+
+    if (payload.type === "chat") {
+        const isSelf = payload.userId === currentUser.id;
+        const messageElement = createMessageBubble(
+            payload.content,
+            payload.userName,
+            payload.userColor,
+            isSelf
+        );
+        chatMessages.appendChild(messageElement);
+        scrollScreen();
+    }
+};
+
+const handleLogin = (event) => {
+    event.preventDefault();
+    loginError.textContent = "Conectando...";
+
+    // Em produção no Render, altere para: "wss://broadcastchat-9sn0.onrender.com"
+    websocket = new WebSocket("ws://localhost:8080");
+
+    websocket.onopen = () => {
+        websocket.send(
+            JSON.stringify({
+                type: "auth",
+                username: usernameInput.value,
+                password: passwordInput.value
+            })
+        );
+    };
+
+    websocket.onmessage = processMessage;
+
+    websocket.onerror = () => {
+        loginError.textContent = "Servidor indisponível no momento.";
+    };
+};
+
+const sendMessage = (event) => {
+    event.preventDefault();
+    const content = chatInput.value.trim();
+
+    if (!content || !websocket || websocket.readyState !== WebSocket.OPEN) return;
+
+    websocket.send(
+        JSON.stringify({
+            type: "chat",
+            content
+        })
+    );
+
+    chatInput.value = "";
+    chatInput.focus();
+};
+
+const handleLogout = () => {
+    if (websocket) {
+        websocket.close();
+    }
+    chatMessages.innerHTML = "";
+    passwordInput.value = "";
+    chat.style.display = "none";
+    login.style.display = "flex";
+};
+
+loginForm.addEventListener("submit", handleLogin);
+chatForm.addEventListener("submit", sendMessage);
+logoutBtn.addEventListener("click", handleLogout);
