@@ -1,0 +1,23 @@
+[
+  {
+    "id": "usr-01",
+    "username": "Lucas",
+    "displayName": "Lucas Debian",
+    "password": "321",
+    "color": "#0284c7"
+  },
+  {
+    "id": "usr-02",
+    "username": "Arianny",
+    "displayName": "Annie Braga",
+    "password": "123",
+    "color": "#d97706"
+  },
+  {
+    "id": "usr-03",
+    "username": "Ana",
+    "displayName": "Ana Cecilia",
+    "password": "123",
+    "color": "#7c3aed"
+  }
+]
